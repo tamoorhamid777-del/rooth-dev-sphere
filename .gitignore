@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+build/
+dist/
+.eggs/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+
+# Project artifacts
+*.db
+*.sqlite
+*.sqlite3
+.devsphere/
+exports/
+*.log
+
+# AI models (large binaries)
+*.gguf
+models/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

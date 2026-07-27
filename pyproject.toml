@@ -1,0 +1,101 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rooth-dev-sphere"
+version = "0.1.0"
+description = "A spatial IDE platform that maps codebases to a 3D interactive graph with telemetry and a local AI co-pilot."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "tamoorhamid777-del" }]
+keywords = ["ide", "spatial-computing", "ast", "visualization", "webxr", "developer-tools", "3d", "code-city"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: User Interfaces",
+    "Topic :: Software Development :: Visualization",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = [
+    "click>=8.1",
+    "rich>=13.0",
+    "pyyaml>=6.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "jinja2>=3.1",
+    "websockets>=12.0",
+]
+
+[project.optional-dependencies]
+treesitter = ["tree-sitter>=0.21", "tree-sitter-languages>=1.10"]
+ai = ["llama-cpp-python>=0.2"]
+telemetry = ["opentelemetry-sdk>=1.24", "opentelemetry-api>=1.24"]
+pdf = ["reportlab>=4.0"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "black>=24.0",
+    "isort>=5.13",
+    "mypy>=1.9",
+    "bandit>=1.7",
+    "httpx>=0.27",
+    "types-PyYAML",
+]
+all = [
+    "tree-sitter>=0.21",
+    "tree-sitter-languages>=1.10",
+    "llama-cpp-python>=0.2",
+    "opentelemetry-sdk>=1.24",
+    "opentelemetry-api>=1.24",
+    "reportlab>=4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/tamoorhamid777-del/rooth-dev-sphere"
+Repository = "https://github.com/tamoorhamid777-del/rooth-dev-sphere"
+Issues = "https://github.com/tamoorhamid777-del/rooth-dev-sphere/issues"
+Changelog = "https://github.com/tamoorhamid777-del/rooth-dev-sphere/blob/main/CHANGELOG.md"
+
+[project.scripts]
+dev-sphere = "devsphere.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["devsphere*"]
+
+[tool.setuptools.package-data]
+"devsphere.web" = ["static/*", "static/**/*", "templates/*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = false
+no_implicit_optional = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["devsphere"]
+omit = ["*/tests/*"]
+
+[tool.bandit]
+exclude_dirs = ["tests"]

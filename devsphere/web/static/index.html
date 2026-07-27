@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rooth Dev-Sphere — Code City</title>
+<style>
+  :root { --bg:#05070d; --panel:rgba(13,18,30,.86); --accent:#4ea1ff; --text:#e6edf7; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  #app { position:fixed; inset:0; }
+  #hud { position:fixed; top:14px; left:14px; z-index:10; background:var(--panel);
+    backdrop-filter:blur(10px); border:1px solid rgba(78,161,255,.25); border-radius:14px;
+    padding:16px 18px; min-width:230px; box-shadow:0 8px 40px rgba(0,0,0,.45); }
+  #hud h1 { font-size:15px; margin:0 0 4px; letter-spacing:.5px; }
+  #hud .sub { font-size:11px; opacity:.6; margin-bottom:12px; }
+  .stat { display:flex; justify-content:space-between; font-size:12px; padding:3px 0; }
+  .stat b { color:var(--accent); font-variant-numeric:tabular-nums; }
+  #legend { margin-top:12px; border-top:1px solid rgba(255,255,255,.08); padding-top:10px; }
+  .lg { display:flex; align-items:center; gap:7px; font-size:11px; padding:2px 0; }
+  .sw { width:11px; height:11px; border-radius:3px; }
+  #tip { position:fixed; bottom:14px; left:14px; z-index:10; font-size:11px; opacity:.5; }
+  #info { position:fixed; top:14px; right:14px; z-index:10; background:var(--panel);
+    border:1px solid rgba(78,161,255,.25); border-radius:14px; padding:14px 16px; max-width:280px;
+    font-size:12px; display:none; }
+  #info h2 { font-size:13px; margin:0 0 8px; color:var(--accent); word-break:break-all; }
+  #info .room { padding:2px 0; opacity:.85; }
+  #err { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:40px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud">
+  <h1>🌐 Rooth Dev-Sphere</h1>
+  <div class="sub">Spatial Code City · v0.1.0</div>
+  <div class="stat"><span>Project</span><b id="s-proj">—</b></div>
+  <div class="stat"><span>Files</span><b id="s-files">0</b></div>
+  <div class="stat"><span>Lines</span><b id="s-lines">0</b></div>
+  <div class="stat"><span>Districts</span><b id="s-dist">0</b></div>
+  <div class="stat"><span>Bridges</span><b id="s-bridge">0</b></div>
+  <div id="legend"></div>
+</div>
+<div id="info"></div>
+<div id="tip">Drag to orbit · scroll to zoom · click a building to inspect</div>
+<div id="err"><div><h2>Renderer</h2><p id="err-msg"></p></div></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const LANG_COLORS = {
+  python:'#3572A5', javascript:'#F1E05A', typescript:'#3178C6', java:'#B07219',
+  go:'#00ADD8', rust:'#DEA584', c:'#555555', cpp:'#F34B7D'
+};
+
+async function main() {
+  let scene_data;
+  try {
+    const res = await fetch('/api/scene');
+    scene_data = await res.json();
+  } catch (e) {
+    document.getElementById('err').style.display='grid';
+    document.getElementById('err-msg').textContent = 'Could not load scene: ' + e;
+    return;
+  }
+
+  const app = document.getElementById('app');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070d);
+  scene.fog = new THREE.Fog(0x05070d, 60, 240);
+
+  const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 2000);
+  camera.position.set(40, 55, 70);
+
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  app.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  scene.add(new THREE.AmbientLight(0x8090b0, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 1.4);
+  key.position.set(50, 90, 40); scene.add(key);
+  const grid = new THREE.GridHelper(400, 80, 0x1b2740, 0x0e1626);
+  grid.position.y = -0.01; scene.add(grid);
+
+  const nodes = scene_data.nodes || [];
+  const box = new THREE.BoxGeometry(1,1,1);
+  const pick = [];
+  let cx=0, cz=0;
+  for (const n of nodes) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(n.color || '#9CA3AF'),
+      emissive: new THREE.Color(n.color || '#9CA3AF'), emissiveIntensity:0.12,
+      roughness:0.5, metalness:0.25
+    });
+    const m = new THREE.Mesh(box, mat);
+    m.scale.set(2.4, Math.max(1,n.height)*2.2, 2.4);
+    m.position.set(n.x, (n.height*2.2)/2, n.z);
+    m.userData = n; scene.add(m); pick.push(m);
+    cx += n.x; cz += n.z;
+  }
+  if (nodes.length) { controls.target.set(cx/nodes.length, 4, cz/nodes.length); }
+
+  // bridges
+  const idPos = {}; nodes.forEach(n => idPos[n.id] = n);
+  for (const e of (scene_data.edges||[])) {
+    const a = idPos[e.source], b = idPos[e.target];
+    if (!a||!b) continue;
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(a.x, a.height*2.2+1, a.z),
+      new THREE.Vector3((a.x+b.x)/2, Math.max(a.height,b.height)*2.2+10, (a.z+b.z)/2),
+      new THREE.Vector3(b.x, b.height*2.2+1, b.z)
+    ]);
+    scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color:0x4ea1ff, transparent:true, opacity:0.35 })));
+  }
+
+  // HUD stats
+  const st = scene_data.stats || {};
+  document.getElementById('s-proj').textContent = scene_data.project || '—';
+  document.getElementById('s-files').textContent = st.total_files ?? nodes.length;
+  document.getElementById('s-lines').textContent = (st.total_lines ?? 0).toLocaleString();
+  document.getElementById('s-dist').textContent = st.districts ?? 0;
+  document.getElementById('s-bridge').textContent = st.bridges ?? (scene_data.edges||[]).length;
+  const langs = st.languages || {};
+  const legend = document.getElementById('legend');
+  legend.innerHTML = Object.keys(langs).map(l =>
+    `<div class="lg"><span class="sw" style="background:${LANG_COLORS[l]||'#9CA3AF'}"></span>${l} · ${langs[l]}</div>`).join('');
+
+  // picking
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  renderer.domElement.addEventListener('click', (ev)=>{
+    mouse.x = (ev.clientX/innerWidth)*2-1; mouse.y = -(ev.clientY/innerHeight)*2+1;
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObjects(pick)[0];
+    const info = document.getElementById('info');
+    if (!hit) { info.style.display='none'; return; }
+    const n = hit.object.userData;
+    info.style.display='block';
+    info.innerHTML = `<h2>${n.path}</h2>
+      <div class="stat"><span>Language</span><b>${n.language}</b></div>
+      <div class="stat"><span>Lines</span><b>${n.lines}</b></div>
+      <div class="stat"><span>Symbols</span><b>${n.symbol_count}</b></div>
+      <div style="margin-top:8px">${(n.rooms||[]).slice(0,12).map(r=>`<div class="room">▸ ${r.kind} <b>${r.name}</b></div>`).join('')||'<div class="room">no symbols</div>'}</div>`;
+  });
+
+  addEventListener('resize', ()=>{
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  (function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene,camera); })();
+}
+main();
+</script>
+</body>
+</html>
