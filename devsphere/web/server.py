@@ -12,6 +12,27 @@ from typing import Any, Dict, Optional
 
 STATIC_DIR = Path(__file__).parent / "static"
 
+# ---------------------------------------------------------------------------
+# Optional FastAPI imports — available at module level so Pydantic can resolve
+# WebSocket type annotations inside route functions.
+# ---------------------------------------------------------------------------
+try:
+    from fastapi import FastAPI
+    from fastapi import WebSocket as _WebSocket
+    from fastapi import WebSocketDisconnect as _WebSocketDisconnect
+    from fastapi.responses import HTMLResponse, JSONResponse
+    from fastapi.staticfiles import StaticFiles
+
+    _FASTAPI_AVAILABLE = True
+except ImportError:  # pragma: no cover
+    _FASTAPI_AVAILABLE = False
+    FastAPI = None  # type: ignore[assignment,misc]
+    _WebSocket = None  # type: ignore[assignment]
+    _WebSocketDisconnect = None  # type: ignore[assignment]
+    HTMLResponse = None  # type: ignore[assignment]
+    JSONResponse = None  # type: ignore[assignment]
+    StaticFiles = None  # type: ignore[assignment]
+
 
 def build_app(
     scene: Optional[Dict[str, Any]] = None, telemetry_stream: Optional[Any] = None
@@ -21,15 +42,11 @@ def build_app(
     Imported lazily so the package works without FastAPI installed until the
     user actually runs ``dev-sphere serve``.
     """
-    try:
-        from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-        from fastapi.responses import HTMLResponse, JSONResponse
-        from fastapi.staticfiles import StaticFiles
-    except ImportError as exc:  # pragma: no cover - exercised via CLI guard
+    if not _FASTAPI_AVAILABLE:  # pragma: no cover
         raise RuntimeError(
             "FastAPI/uvicorn are required for the web server. "
             "Install with: pip install 'rooth-dev-sphere'"
-        ) from exc
+        )
 
     app = FastAPI(title="Rooth Dev-Sphere", version="0.1.0")
     state: Dict[str, Any] = {"scene": scene or {"project": "empty", "nodes": [], "edges": []}}
@@ -53,7 +70,7 @@ def build_app(
         return {"status": "updated", "nodes": len(payload.get("nodes", []))}
 
     @app.websocket("/ws/flow")
-    async def flow(ws: WebSocket) -> None:  # pragma: no cover - needs live socket
+    async def flow(ws: _WebSocket) -> None:  # pragma: no cover - needs live socket
         await ws.accept()
         try:
             if telemetry_stream is None:
@@ -61,7 +78,7 @@ def build_app(
             else:
                 async for event in telemetry_stream:
                     await ws.send_text(json.dumps(event))
-        except WebSocketDisconnect:
+        except _WebSocketDisconnect:
             return
 
     if STATIC_DIR.is_dir():
